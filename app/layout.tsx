@@ -14,6 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  verification: { google: "i90jD3EDMz4_fvhB4cA36ASULcc_RZ_hCr7UQ4Mei88" },
   title: {
     default: "PLAYUA — Ігрове та гік-медіа",
     template: "%s | PLAYUA",
