@@ -1,4 +1,5 @@
-﻿import type { Metadata } from "next";
+﻿import { GoogleAnalytics } from "@next/third-parties/google";
+import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Footer from "./Footer";
@@ -35,6 +36,7 @@ export default function RootLayout({
   <div className="flex-grow w-full">{children}</div>
   <Footer />
 </body>
+          <GoogleAnalytics gaId="G-EFLGD6CKDB" />
     </html>
   );
 }
