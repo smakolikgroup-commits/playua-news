@@ -1,3 +1,4 @@
+﻿import { RichTextEditor } from "../../RichTextEditor";
 export const dynamic = "force-dynamic";
 
 import { db } from "@/lib/db";
@@ -126,13 +127,7 @@ export default async function EditPostPage({
 
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">Текст новини</label>
-          <textarea
-            name="content"
-            rows={8}
-            defaultValue={post.content}
-            required
-            className="w-full bg-slate-700 border border-slate-600 rounded p-3 text-white focus:outline-none focus:border-cyan-400"
-          />
+          <RichTextEditor name="content" defaultValue={post.content} />
         </div>
 
         <button

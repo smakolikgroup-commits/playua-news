@@ -1,4 +1,5 @@
-﻿export const dynamic = "force-dynamic";import CommentsSection from "./CommentsSection";
+﻿import { FormattedContent } from "@/lib/FormattedContent";
+export const dynamic = "force-dynamic";import CommentsSection from "./CommentsSection";
 import ShareButtons from "./ShareButtons";
 
 import { db } from "@/lib/db";

@@ -1,3 +1,4 @@
+﻿import { RichTextEditor } from "./RichTextEditor";
 import { LANGUAGES } from "@/lib/i18n";
 
 export default function CreatePostForm({
@@ -96,14 +97,7 @@ export default function CreatePostForm({
 
       <div>
         <label className="block text-sm font-medium text-slate-300 mb-2">Текст новини</label>
-        <textarea
-          name="content"
-          rows={18}
-          required
-          style={{ width: "100%", display: "block" }}
-          className="w-full bg-slate-700 border border-slate-600 rounded p-4 text-base leading-relaxed text-white focus:outline-none focus:border-cyan-400"
-          placeholder="Напишіть контент статті тут..."
-        />
+        <RichTextEditor name="content" />
       </div>
 
       <button
