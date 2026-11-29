@@ -1,4 +1,5 @@
-﻿import { RichTextEditor } from "./RichTextEditor";
+﻿import { ImageDropzone } from "./ImageDropzone";
+import { RichTextEditor } from "./RichTextEditor";
 import { LANGUAGES } from "@/lib/i18n";
 
 export default function CreatePostForm({
@@ -86,13 +87,7 @@ export default function CreatePostForm({
         <label className="block text-sm font-medium text-slate-300 mb-2">
           Або посилання на зображення (URL)
         </label>
-        <input
-          type="url"
-          name="image"
-          style={{ width: "100%" }}
-          className="w-full bg-slate-700 border border-slate-600 rounded p-3 text-white focus:outline-none focus:border-cyan-400"
-          placeholder="https://example.com"
-        />
+        <ImageDropzone />
       </div>
 
       <div>

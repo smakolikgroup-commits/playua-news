@@ -1,4 +1,5 @@
-﻿import { RichTextEditor } from "../../RichTextEditor";
+﻿import { ImageDropzone } from "../../ImageDropzone";
+import { RichTextEditor } from "../../RichTextEditor";
 export const dynamic = "force-dynamic";
 
 import { db } from "@/lib/db";
@@ -117,12 +118,7 @@ export default async function EditPostPage({
           <label className="block text-sm font-medium text-slate-300 mb-2">
             Поточне посилання на зображення (URL)
           </label>
-          <input
-            type="url"
-            name="image"
-            defaultValue={post.image}
-            className="w-full bg-slate-700 border border-slate-600 rounded p-3 text-white focus:outline-none focus:border-cyan-400"
-          />
+          <ImageDropzone defaultUrl={post.image} />
         </div>
 
         <div>
