@@ -1,5 +1,5 @@
-"use client";
-
+﻿"use client";
+import { FormattedContent } from "@/lib/FormattedContent";
 import { useRef, useState } from "react";
 
 interface RichTextEditorProps {
@@ -144,47 +144,7 @@ export function RichTextEditor({
         }`}
       />
 
-      {preview && (
-        <div className="p-5 min-h-[340px] bg-slate-50 space-y-3 text-slate-800 leading-relaxed">
-          {value.trim() ? (
-            value.split("\n").map((line, i) => {
-              const t = line.trim();
-              if (!t) return <div key={i} className="h-2" />;
-              if (t.startsWith("## "))
-                return (
-                  <h2 key={i} className="text-xl font-extrabold text-slate-900 pt-2">
-                    {t.slice(3)}
-                  </h2>
-                );
-              if (t.startsWith("### "))
-                return (
-                  <h3 key={i} className="text-lg font-bold text-slate-900 pt-1">
-                    {t.slice(4)}
-                  </h3>
-                );
-              if (t.startsWith("> "))
-                return (
-                  <blockquote
-                    key={i}
-                    className="border-l-4 border-amber-500 bg-amber-50/70 px-4 py-2 italic text-slate-700 rounded-r-lg"
-                  >
-                    {t.slice(2)}
-                  </blockquote>
-                );
-              if (t.startsWith("- "))
-                return (
-                  <div key={i} className="flex items-start gap-2 pl-2">
-                    <span className="text-amber-500 font-bold">•</span>
-                    <span>{t.slice(2)}</span>
-                  </div>
-                );
-              return <p key={i}>{t}</p>;
-            })
-          ) : (
-            <p className="text-slate-400 italic">Поки що порожньо...</p>
-          )}
-        </div>
-      )}
+      {preview && (<div className="p-5 min-h-[340px] bg-slate-50">{value.trim() ? <FormattedContent content={value} /> : <p className="text-slate-400 italic">Поки що порожньо...</p>}</div>)}
     </div>
   );
 }
