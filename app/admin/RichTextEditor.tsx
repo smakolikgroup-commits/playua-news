@@ -1,6 +1,6 @@
 ﻿"use client";
-import { FormattedContent } from "@/lib/FormattedContent";
-import { useRef, useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 
 interface RichTextEditorProps {
   name?: string;
@@ -8,143 +8,195 @@ interface RichTextEditorProps {
   placeholder?: string;
 }
 
+function markdownToHtml(text: string): string {
+  if (!text) return "";
+  if (/<(p|h2|h3|strong|b|em|i|ul|ol|li|blockquote|a|br|div)\b/i.test(text)) {
+    return text;
+  }
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const t = line.trim();
+      if (!t) return "<p><br></p>";
+      let html = t
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      if (html.startsWith("## ")) return `<h2>${html.slice(3)}</h2>`;
+      if (html.startsWith("### ")) return `<h3>${html.slice(4)}</h3>`;
+      if (html.startsWith("> ")) return `<blockquote>${html.slice(2)}</blockquote>`;
+      if (html.startsWith("- ")) return `<ul><li>${html.slice(2)}</li></ul>`;
+      return `<p>${html}</p>`;
+    })
+    .join("");
+}
+
 export function RichTextEditor({
   name = "content",
   defaultValue = "",
-  placeholder = "Напишіть текст новини або огляду...",
+  placeholder = "Почніть писати статтю тут...",
 }: RichTextEditorProps) {
-  const [value, setValue] = useState(defaultValue);
-  const [preview, setPreview] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [htmlValue, setHtmlValue] = useState(() => markdownToHtml(defaultValue));
 
-  const applyFormat = (before: string, after = "", placeholderText = "текст") => {
-    const el = textareaRef.current;
-    if (!el) return;
+  useEffect(() => {
+    if (editorRef.current && !editorRef.current.innerHTML && defaultValue) {
+      editorRef.current.innerHTML = markdownToHtml(defaultValue);
+    }
+  }, [defaultValue]);
 
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = value.slice(start, end) || placeholderText;
-    const updated =
-      value.slice(0, start) + before + selected + after + value.slice(end);
-
-    setValue(updated);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(
-        start + before.length,
-        start + before.length + selected.length
-      );
-    });
+  const syncContent = () => {
+    if (editorRef.current) {
+      setHtmlValue(editorRef.current.innerHTML);
+    }
   };
 
-  const applyLinePrefix = (prefix: string, fallback = "Заголовок") => {
-    const el = textareaRef.current;
-    if (!el) return;
+  const exec = (command: string, value?: string) => {
+    editorRef.current?.focus();
+    document.execCommand(command, false, value);
+    syncContent();
+  };
 
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-    const lineEndIdx = value.indexOf("\n", end);
-    const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
-    const currentLine = value.slice(lineStart, lineEnd) || fallback;
-
-    const updated =
-      value.slice(0, lineStart) + prefix + currentLine + value.slice(lineEnd);
-    setValue(updated);
-    requestAnimationFrame(() => {
-      el.focus();
-    });
+  const handleLink = () => {
+    editorRef.current?.focus();
+    const url = window.prompt("Вставте посилання (URL):", "https://");
+    if (url && url.trim() && url !== "https://") {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) {
+        const label = window.prompt("Текст посилання:", url) || url;
+        document.execCommand(
+          "insertHTML",
+          false,
+          `<a href="${url.trim()}" target="_blank" rel="noopener noreferrer">${label}</a>`
+        );
+      } else {
+        document.execCommand("createLink", false, url.trim());
+      }
+      syncContent();
+    }
   };
 
   return (
     <div className="rounded-xl border border-slate-300 bg-white overflow-hidden shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 bg-slate-100 px-3 py-2 border-b border-slate-200">
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            onClick={() => applyLinePrefix("## ", "Підзаголовок розділу")}
-            className="px-2.5 py-1 text-xs font-bold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Підзаголовок H2"
-          >
-            H2
-          </button>
-          <button
-            type="button"
-            onClick={() => applyLinePrefix("### ", "Малий підзаголовок")}
-            className="px-2.5 py-1 text-xs font-bold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Підзаголовок H3"
-          >
-            H3
-          </button>
-          <button
-            type="button"
-            onClick={() => applyFormat("**", "**", "жирний текст")}
-            className="px-2.5 py-1 text-xs font-black rounded bg-white border border-slate-200 text-slate-800 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Жирний шрифт"
-          >
-            B
-          </button>
-          <button
-            type="button"
-            onClick={() => applyFormat("*", "*", "курсив")}
-            className="px-2.5 py-1 text-xs italic font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Курсив"
-          >
-            I
-          </button>
-          <button
-            type="button"
-            onClick={() => applyLinePrefix("> ", "Цитата розробників або джерела")}
-            className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Цитата"
-          >
-            ❝ Цитата
-          </button>
-          <button
-            type="button"
-            onClick={() => applyLinePrefix("- ", "Пункт списку")}
-            className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Маркований список"
-          >
-            • Список
-          </button>
-          <button
-            type="button"
-            onClick={() => applyFormat("[", "](https://)", "назва посилання")}
-            className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition"
-            title="Вставити посилання"
-          >
-            🔗 Лінк
-          </button>
-        </div>
-
+      <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 px-3 py-2 border-b border-slate-200">
         <button
           type="button"
-          onClick={() => setPreview((p) => !p)}
-          className={`px-3 py-1 text-xs font-semibold rounded transition ${
-            preview
-              ? "bg-amber-500 text-white"
-              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-200"
-          }`}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("formatBlock", "H2");
+          }}
+          className="px-2.5 py-1 text-xs font-bold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Великий підзаголовок H2"
         >
-          {preview ? "✏️ Редагувати" : "👁 Попередній перегляд"}
+          H2
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("formatBlock", "H3");
+          }}
+          className="px-2.5 py-1 text-xs font-bold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Середній підзаголовок H3"
+        >
+          H3
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("formatBlock", "P");
+          }}
+          className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Звичайний текст"
+        >
+          Звичайний
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("bold");
+          }}
+          className="px-2.5 py-1 text-xs font-black rounded bg-white border border-slate-200 text-slate-900 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Жирний шрифт"
+        >
+          B
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("italic");
+          }}
+          className="px-2.5 py-1 text-xs italic font-semibold rounded bg-white border border-slate-200 text-slate-800 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Курсив"
+        >
+          I
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("underline");
+          }}
+          className="px-2.5 py-1 text-xs underline font-semibold rounded bg-white border border-slate-200 text-slate-800 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Підкреслений"
+        >
+          U
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("formatBlock", "BLOCKQUOTE");
+          }}
+          className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Цитата"
+        >
+          ❝ Цитата
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            exec("insertUnorderedList");
+          }}
+          className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Список"
+        >
+          • Список
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            handleLink();
+          }}
+          className="px-2.5 py-1 text-xs font-semibold rounded bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-400 transition cursor-pointer"
+          title="Додати посилання"
+        >
+          🔗 Лінк
         </button>
       </div>
 
-      <textarea
-        ref={textareaRef}
-        name={name}
-        required
-        rows={14}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder={placeholder}
-        className={`w-full p-4 text-slate-800 text-base leading-relaxed focus:outline-none ${
-          preview ? "hidden" : "block"
-        }`}
-      />
+      <div className="relative">
+        {!htmlValue.replace(/<[^>]*>/g, "").trim() && (
+          <div className="pointer-events-none absolute top-4 left-4 text-slate-400 text-base">
+            {placeholder}
+          </div>
+        )}
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={syncContent}
+          onBlur={syncContent}
+          className="min-h-[340px] w-full p-4 text-slate-800 text-base leading-relaxed focus:outline-none [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-slate-950 [&_h2]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:my-1.5 [&_strong]:font-extrabold [&_b]:font-extrabold [&_em]:italic [&_i]:italic [&_u]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-amber-500 [&_blockquote]:bg-amber-50/80 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_blockquote]:italic [&_blockquote]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_a]:text-amber-600 [&_a]:underline"
+        />
+      </div>
 
-      {preview && (<div className="p-5 min-h-[340px] bg-slate-50">{value.trim() ? <FormattedContent content={value} /> : <p className="text-slate-400 italic">Поки що порожньо...</p>}</div>)}
+      <input type="hidden" name={name} value={htmlValue} required />
     </div>
   );
 }
