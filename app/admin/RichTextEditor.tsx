@@ -192,7 +192,7 @@ export function RichTextEditor({
           suppressContentEditableWarning
           onInput={syncContent}
           onBlur={syncContent}
-          className="min-h-[340px] w-full p-4 text-slate-800 text-base leading-relaxed focus:outline-none [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-slate-950 [&_h2]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:my-1.5 [&_strong]:font-extrabold [&_b]:font-extrabold [&_em]:italic [&_i]:italic [&_u]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-amber-500 [&_blockquote]:bg-amber-50/80 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_blockquote]:italic [&_blockquote]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_a]:text-amber-600 [&_a]:underline"
+          className="wysiwyg-content min-h-[340px] w-full p-4 text-slate-800 text-base leading-relaxed focus:outline-none [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-slate-950 [&_h2]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:my-1.5 [&_strong]:font-extrabold [&_b]:font-extrabold [&_em]:italic [&_i]:italic [&_u]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-amber-500 [&_blockquote]:bg-amber-50/80 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_blockquote]:italic [&_blockquote]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_a]:text-amber-600 [&_a]:underline"
         />
       </div>
 
