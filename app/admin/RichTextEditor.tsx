@@ -42,7 +42,7 @@ export function RichTextEditor({
     const range = sel.getRangeAt(0);
     if (!editor.contains(range.commonAncestorContainer)) return;
 
-    const el = document.createElement(tagName);
+    const el = document.createElement(tagName); if (tagName === "strong") { el.style.fontWeight = "900"; el.style.color = "#000000"; } if (tagName === "em") { el.style.fontStyle = "italic"; } if (tagName === "u") { el.style.textDecoration = "underline"; }
 
     if (range.collapsed) {
       el.textContent = defaultText;
