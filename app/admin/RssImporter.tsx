@@ -32,36 +32,7 @@ export function RssImporter() {
     setLoading(true);
     const loaded: RssArticle[] = [];
 
-    await Promise.all(
-      SOURCES.map(async (src) => {
-        try {
-          const apiUrl = `https://rss2json.com{encodeURIComponent(src.feed)}`;
-          const res = await fetch(apiUrl);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data.status !== "ok" || !Array.isArray(data.items)) return;
-
-          for (const it of data.items.slice(0, 3)) {
-            const img =
-              it.thumbnail ||
-              it.enclosure?.link ||
-              "https://unsplash.com";
-
-            loaded.push({
-              title: stripHtml(it.title || ""),
-              link: it.link || "",
-              description: stripHtml(it.description || "").slice(0, 420),
-              image: img,
-              source: src.name,
-            });
-          }
-        } catch {
-          // skip failed source
-        }
-      })
-    );
-
-    setItems(loaded);
+    const res = await fetch("/api/rss", { cache: "no-store" }); if (res.ok) { const data = await res.json(); setItems(Array.isArray(data.items) ? data.items : []); }
     setLoading(false);
   };
 
