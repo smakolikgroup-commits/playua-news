@@ -31,37 +31,7 @@ export function RssImporter() {
     setLoading(true);
     setErrorMsg("");
     try {
-      const query = encodeURIComponent("game OR steam OR playstation OR nintendo OR xbox");
-      const url = `https://algolia.com{query}&tags=story&hitsPerPage=12`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      const hits = Array.isArray(data?.hits) ? data.hits : [];
-
-      const mapped: RssArticle[] = hits
-        .filter((h: Record<string, unknown>) => h && typeof h.title === "string" && h.url)
-        .slice(0, 10)
-        .map((h: Record<string, unknown>, idx: number) => {
-          const rawUrl = String(h.url || "");
-          let domain = "Gaming News";
-          try {
-            domain = new URL(rawUrl).hostname.replace(/^www\./, "");
-          } catch {
-            // ignore
-          }
-
-          return {
-            title: String(h.title).trim(),
-            link: rawUrl,
-            description: `Свіжа публікація з видання ${domain}. Натисніть «Імпортувати», щоб ШІ розгорнув новину українською та переклав на всі 7 мов.`,
-            image: GAME_COVERS.at(idx % GAME_COVERS.length) || GAME_COVERS.at(0)!,
-            source: domain,
-          };
-        });
-
-      setItems(mapped);
+      const res = await fetch("/api/rss", { cache: "no-store" }); if (!res.ok) throw new Error(`HTTP ${res.status}`); const data = await res.json(); if (data.error) setErrorMsg(data.error); setItems(Array.isArray(data.items) ? data.items : []);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Помилка завантаження");
     } finally {
