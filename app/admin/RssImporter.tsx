@@ -1,9 +1,9 @@
-﻿import { revalidatePath } from "next/cache";
-import { db } from "@/lib/db";
-import { translateArticleWithAI } from "@/lib/aiTranslate";
-import { LANGUAGES, LangCode } from "@/lib/i18n";
+﻿"use client";
 
-interface RssItem {
+import { useEffect, useState } from "react";
+import { importRssArticleAction } from "./rssActions";
+
+interface RssArticle {
   title: string;
   link: string;
   description: string;
@@ -11,143 +11,78 @@ interface RssItem {
   source: string;
 }
 
-const FEEDS = [
-  { name: "PC Gamer", url: "https://pcgamer.com" },
-  { name: "Eurogamer", url: "https://eurogamer.net" },
-  { name: "Rock Paper Shotgun", url: "https://rockpapershotgun.com" },
-  { name: "Kotaku", url: "https://kotaku.com" },
+const SOURCES = [
+  { name: "PC Gamer", feed: "https://pcgamer.com" },
+  { name: "Eurogamer", feed: "https://eurogamer.net" },
+  { name: "GameSpot", feed: "https://gamespot.com" },
+  { name: "Polygon", feed: "https://polygon.com" },
 ];
 
-function cleanText(str: string): string {
-  return str
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#8217;/g, "'")
-    .replace(/&#8220;|&#8221;/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
+function stripHtml(html: string): string {
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function makeSlug(text: string): string {
-  const base = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `${base || "gaming-news"}-${suffix}`;
-}
+export function RssImporter() {
+  const [items, setItems] = useState<RssArticle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [importingIdx, setImportingIdx] = useState<number | null>(null);
+  const [importedTitles, setImportedTitles] = useState<Record<string, boolean>>({});
 
-async function fetchRssFeed(name: string, url: string): Promise<RssItem[]> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
+  const loadFeeds = async () => {
+    setLoading(true);
+    const loaded: RssArticle[] = [];
 
-    const res = await fetch(url, {
-      signal: controller.signal,
-      cache: "no-store",
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        Accept: "application/rss+xml, application/xml, text/xml, */*",
-      },
-    });
-    clearTimeout(timer);
+    await Promise.all(
+      SOURCES.map(async (src) => {
+        try {
+          const apiUrl = `https://rss2json.com{encodeURIComponent(src.feed)}`;
+          const res = await fetch(apiUrl);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status !== "ok" || !Array.isArray(data.items)) return;
 
-    if (!res.ok) return [];
-    const xml = await res.text();
-    const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+          for (const it of data.items.slice(0, 3)) {
+            const img =
+              it.thumbnail ||
+              it.enclosure?.link ||
+              "https://unsplash.com";
 
-    return itemMatches.slice(0, 3).map((raw) => {
-      const tMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      const lMatch = raw.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
-      const dMatch =
-        raw.match(/<description[^>]*>([\s\S]*?)<\/description>/i) ||
-        raw.match(/<content:encoded[^>]*>([\s\S]*?)<\/content:encoded>/i);
-
-      const imgMatch =
-        raw.match(/<media:content[^>]+url=["']([^"']+)["']/i) ||
-        raw.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i) ||
-        raw.match(/<enclosure[^>]+url=["']([^"']+)["']/i) ||
-        raw.match(/<img[^>]+src=["']([^"']+)["']/i);
-
-      const title = tMatch && tMatch[1] ? cleanText(tMatch[1]) : "Gaming News";
-      const link = lMatch && lMatch[1] ? cleanText(lMatch[1]) : "";
-      const description =
-        dMatch && dMatch[1] ? cleanText(dMatch[1]).slice(0, 420) : "";
-      const image =
-        imgMatch && imgMatch[1]
-          ? imgMatch[1].replace(/&amp;/g, "&")
-          : "https://unsplash.com";
-
-      return { title, link, description, image, source: name };
-    });
-  } catch {
-    return [];
-  }
-}
-
-export async function RssImporter() {
-  const results = await Promise.all(
-    FEEDS.map((f) => fetchRssFeed(f.name, f.url))
-  );
-  const items = results.flat().filter((i) => i.title !== "Gaming News");
-
-  async function importAndPublish(formData: FormData) {
-    "use server";
-    const rawTitle = String(formData.get("title") || "").trim();
-    const rawDesc = String(formData.get("description") || "").trim();
-    const image =
-      String(formData.get("image") || "").trim() ||
-      "https://unsplash.com";
-    const source = String(formData.get("source") || "RSS").trim();
-
-    if (!rawTitle) return;
-
-    const firstCategory =
-      (await db.category.findFirst({ where: { slug: "novyny" } })) ||
-      (await db.category.findFirst());
-
-    if (!firstCategory) return;
-
-    const sourceContent = `${rawDesc}\n\nДжерело: ${source}`;
-    const translations = await translateArticleWithAI(
-      rawTitle,
-      sourceContent,
-      "en"
+            loaded.push({
+              title: stripHtml(it.title || ""),
+              link: it.link || "",
+              description: stripHtml(it.description || "").slice(0, 420),
+              image: img,
+              source: src.name,
+            });
+          }
+        } catch {
+          // skip failed source
+        }
+      })
     );
 
-    const enTitle = translations.en?.title || rawTitle;
+    setItems(loaded);
+    setLoading(false);
+  };
 
-    for (const langObj of LANGUAGES) {
-      const code = langObj.code as LangCode;
-      const itemData = translations[code] || {
-        title: rawTitle,
-        content: sourceContent,
-      };
+  useEffect(() => {
+    loadFeeds();
+  }, []);
 
-      await db.post.create({
-        data: {
-          title: itemData.title,
-          slug: `${makeSlug(enTitle)}-${code}`,
-          content: itemData.content,
-          image,
-          lang: code,
-          categoryId: firstCategory.id,
-        },
-      });
+  const handleImport = async (item: RssArticle, idx: number) => {
+    setImportingIdx(idx);
+    try {
+      const fd = new FormData();
+      fd.append("title", item.title);
+      fd.append("description", item.description);
+      fd.append("image", item.image);
+      fd.append("source", item.source);
+      await importRssArticleAction(fd);
+      setImportedTitles((prev) => ({ ...prev, [item.title]: true }));
+    } finally {
+      setImportingIdx(null);
     }
-
-    revalidatePath("/");
-    revalidatePath("/admin");
-    revalidatePath("/sitemap.xml");
-    revalidatePath("/rss.xml");
-  }
+  };
 
   return (
     <section className="mt-10 bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm">
@@ -157,71 +92,89 @@ export async function RssImporter() {
             📡 Свіжі інфоприводи з ігрових RSS-джерел ({items.length})
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            PC Gamer • Eurogamer • Rock Paper Shotgun • Kotaku — імпорт та ШІ-переклад на всі 7 мов у 1 клік
+            PC Gamer • Eurogamer • GameSpot • Polygon — імпорт та ШІ-переклад на всі 7 мов у 1 клік
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={loadFeeds}
+          disabled={loading}
+          className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 hover:bg-amber-50 transition cursor-pointer disabled:opacity-50"
+        >
+          {loading ? "⏳ Завантаження..." : "🔄 Оновити стрічку"}
+        </button>
       </div>
 
-      {items.length === 0 ? (
+      {loading ? (
+        <p className="text-sm text-slate-500 animate-pulse">
+          Завантажуємо свіжі новини з ігрових видань...
+        </p>
+      ) : items.length === 0 ? (
         <p className="text-sm text-slate-400 italic">
-          Не вдалося завантажити RSS-стрічки. Оновіть сторінку трохи пізніше.
+          Не вдалося завантажити RSS-стрічки. Натисніть «Оновити стрічку».
         </p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {items.map((item, idx) => (
-            <div
-              key={idx}
-              className="flex flex-col justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-amber-400 transition"
-            >
-              <div className="flex gap-3.5">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-24 h-20 rounded-xl object-cover shrink-0 bg-slate-200 border border-slate-200"
-                />
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 text-[11px] font-bold">
-                    <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">
-                      {item.source}
-                    </span>
-                    {item.link && (
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-slate-400 hover:text-slate-700 underline"
-                      >
-                        Оригінал ↗
-                      </a>
-                    )}
-                  </div>
-                  <h3 className="text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-slate-600 line-clamp-2">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
+          {items.map((item, idx) => {
+            const isDone = Boolean(importedTitles[item.title]);
+            const isWorking = importingIdx === idx;
 
-              <form action={importAndPublish} className="pt-1">
-                <input type="hidden" name="title" value={item.title} />
-                <input
-                  type="hidden"
-                  name="description"
-                  value={item.description}
-                />
-                <input type="hidden" name="image" value={item.image} />
-                <input type="hidden" name="source" value={item.source} />
+            return (
+              <div
+                key={idx}
+                className="flex flex-col justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-amber-400 transition"
+              >
+                <div className="flex gap-3.5">
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="w-24 h-20 rounded-xl object-cover shrink-0 bg-slate-200 border border-slate-200"
+                  />
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">
+                        {item.source}
+                      </span>
+                      {item.link && (
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-slate-400 hover:text-slate-700 underline"
+                        >
+                          Оригінал ↗
+                        </a>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 line-clamp-2">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+
                 <button
-                  type="submit"
-                  className="w-full py-2 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-amber-500 hover:text-slate-950 transition cursor-pointer"
+                  type="button"
+                  disabled={isWorking || isDone}
+                  onClick={() => handleImport(item, idx)}
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    isDone
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-900 text-white hover:bg-amber-500 hover:text-slate-950 disabled:opacity-60"
+                  }`}
                 >
-                  ✨ Імпортувати та перекласти на 7 мов
+                  {isDone
+                    ? "✅ Опубліковано на всіх 7 мовах!"
+                    : isWorking
+                    ? "⏳ ШІ перекладає на 7 мов..."
+                    : "✨ Імпортувати та перекласти на 7 мов"}
                 </button>
-              </form>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
