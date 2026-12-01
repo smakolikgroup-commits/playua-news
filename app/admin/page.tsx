@@ -1,4 +1,5 @@
-﻿import { CommentsModeration } from "./CommentsModeration";
+﻿import { RssImporter } from "./RssImporter";
+import { CommentsModeration } from "./CommentsModeration";
 export const dynamic = "force-dynamic";
 
 import { db } from "@/lib/db";
@@ -71,7 +72,8 @@ export default async function AdminPage({
             </button>
           </form>
         </div>
-              <CommentsModeration />
+              <RssImporter />
+        <CommentsModeration />
       </main>
     );
   }
@@ -139,7 +141,8 @@ export default async function AdminPage({
       <CreatePostForm categories={categories} createPost={createPost} />
       <CategoryManager />
       <PostsList />
-            <CommentsModeration />
+            <RssImporter />
+        <CommentsModeration />
       </main>
   );
 }
