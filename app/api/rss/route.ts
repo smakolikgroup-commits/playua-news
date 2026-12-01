@@ -3,10 +3,10 @@
 export const dynamic = "force-dynamic";
 
 const SOURCES = [
-  { name: "PC Gamer", feed: "https://pcgamer.com" },
-  { name: "Eurogamer", feed: "https://eurogamer.net" },
+  { name: "IGN", feed: "https://feedburner.com" },
   { name: "GameSpot", feed: "https://gamespot.com" },
-  { name: "Rock Paper Shotgun", feed: "https://rockpapershotgun.com" },
+  { name: "Polygon", feed: "https://polygon.com" },
+  { name: "Steam News", feed: "https://steampowered.com" },
 ];
 
 function clean(raw: string): string {
@@ -60,20 +60,24 @@ export async function GET() {
         const res = await fetch(src.feed, {
           cache: "no-store",
           headers: {
-            "User-Agent": "Mozilla/5.0 (compatible; PlayUA-Bot/1.0)",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36",
             Accept: "application/rss+xml, application/xml, text/xml, */*",
           },
         });
         if (!res.ok) return;
         const xml = await res.text();
-        const itemBlocks = [...xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)].slice(0, 3);
+        const itemBlocks = [...xml.matchAll(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)>/gi)].slice(0, 3);
 
         for (const match of itemBlocks) {
           const block = match.at(0) || "";
           const title = extractTag(block, "title");
-          const link = extractTag(block, "link");
+          const linkTag = extractTag(block, "link");
+          const linkHrefMatch = /<link[^>]+href=["']([^"']+)["']/i.exec(block);
+          const link = linkTag || (linkHrefMatch && linkHrefMatch.at(1) ? linkHrefMatch.at(1)! : "");
           const description = (
             extractTag(block, "description") ||
+            extractTag(block, "summary") ||
+            extractTag(block, "content") ||
             extractTag(block, "content:encoded")
           ).slice(0, 420);
 

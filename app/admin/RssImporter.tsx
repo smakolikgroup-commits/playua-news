@@ -11,17 +11,6 @@ interface RssArticle {
   source: string;
 }
 
-const SOURCES = [
-  { name: "PC Gamer", feed: "https://pcgamer.com" },
-  { name: "Eurogamer", feed: "https://eurogamer.net" },
-  { name: "GameSpot", feed: "https://gamespot.com" },
-  { name: "Polygon", feed: "https://polygon.com" },
-];
-
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-}
-
 export function RssImporter() {
   const [items, setItems] = useState<RssArticle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,10 +19,17 @@ export function RssImporter() {
 
   const loadFeeds = async () => {
     setLoading(true);
-    const loaded: RssArticle[] = [];
-
-    const res = await fetch("/api/rss", { cache: "no-store" }); if (res.ok) { const data = await res.json(); setItems(Array.isArray(data.items) ? data.items : []); }
-    setLoading(false);
+    try {
+      const res = await fetch("/api/rss", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setItems(Array.isArray(data.items) ? data.items : []);
+      }
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -63,7 +59,7 @@ export function RssImporter() {
             📡 Свіжі інфоприводи з ігрових RSS-джерел ({items.length})
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            PC Gamer • Eurogamer • GameSpot • Polygon — імпорт та ШІ-переклад на всі 7 мов у 1 клік
+            IGN • GameSpot • Polygon • Steam News — імпорт та ШІ-переклад на всі 7 мов у 1 клік
           </p>
         </div>
 
