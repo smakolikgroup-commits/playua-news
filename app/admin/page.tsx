@@ -1,3 +1,4 @@
+﻿import { CommentsModeration } from "./CommentsModeration";
 export const dynamic = "force-dynamic";
 
 import { db } from "@/lib/db";
@@ -70,6 +71,7 @@ export default async function AdminPage({
             </button>
           </form>
         </div>
+              <CommentsModeration />
       </main>
     );
   }
@@ -137,6 +139,7 @@ export default async function AdminPage({
       <CreatePostForm categories={categories} createPost={createPost} />
       <CategoryManager />
       <PostsList />
-    </main>
+            <CommentsModeration />
+      </main>
   );
 }
