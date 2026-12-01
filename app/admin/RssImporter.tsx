@@ -9,25 +9,26 @@ interface RssItem {
   description: string;
   image: string;
   source: string;
-  pubDate: string;
 }
 
 const FEEDS = [
-  { name: "IGN", url: "https://feedburner.com" },
-  { name: "GameSpot", url: "https://gamespot.com" },
   { name: "PC Gamer", url: "https://pcgamer.com" },
   { name: "Eurogamer", url: "https://eurogamer.net" },
+  { name: "Rock Paper Shotgun", url: "https://rockpapershotgun.com" },
+  { name: "Kotaku", url: "https://kotaku.com" },
 ];
 
-function decodeEntities(str: string): string {
+function cleanText(str: string): string {
   return str
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/&#8217;/g, "'")
+    .replace(/&#8220;|&#8221;/g, '"')
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -44,34 +45,47 @@ function makeSlug(text: string): string {
 
 async function fetchRssFeed(name: string, url: string): Promise<RssItem[]> {
   try {
-    const res = await fetch(url, { next: { revalidate: 900 } });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+
+    const res = await fetch(url, {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        Accept: "application/rss+xml, application/xml, text/xml, */*",
+      },
+    });
+    clearTimeout(timer);
+
     if (!res.ok) return [];
     const xml = await res.text();
-    const itemMatches = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+    const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
 
-    return itemMatches.slice(0, 4).map((raw) => {
-      const titleMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      const linkMatch = raw.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
-      const descMatch =
+    return itemMatches.slice(0, 3).map((raw) => {
+      const tMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const lMatch = raw.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
+      const dMatch =
         raw.match(/<description[^>]*>([\s\S]*?)<\/description>/i) ||
         raw.match(/<content:encoded[^>]*>([\s\S]*?)<\/content:encoded>/i);
-      const pubMatch = raw.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i);
 
-      const mediaMatch =
+      const imgMatch =
         raw.match(/<media:content[^>]+url=["']([^"']+)["']/i) ||
+        raw.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i) ||
         raw.match(/<enclosure[^>]+url=["']([^"']+)["']/i) ||
         raw.match(/<img[^>]+src=["']([^"']+)["']/i);
 
-      return {
-        title: decodeEntities(titleMatch?.[1] || "Gaming News"),
-        link: decodeEntities(linkMatch?.[1] || ""),
-        description: decodeEntities(descMatch?.[1] || "").slice(0, 450),
-        image:
-          mediaMatch?.[1] ||
-          "https://unsplash.com",
-        source: name,
-        pubDate: pubMatch?.[1] || "",
-      };
+      const title = tMatch && tMatch[1] ? cleanText(tMatch[1]) : "Gaming News";
+      const link = lMatch && lMatch[1] ? cleanText(lMatch[1]) : "";
+      const description =
+        dMatch && dMatch[1] ? cleanText(dMatch[1]).slice(0, 420) : "";
+      const image =
+        imgMatch && imgMatch[1]
+          ? imgMatch[1].replace(/&amp;/g, "&")
+          : "https://unsplash.com";
+
+      return { title, link, description, image, source: name };
     });
   } catch {
     return [];
@@ -82,7 +96,7 @@ export async function RssImporter() {
   const results = await Promise.all(
     FEEDS.map((f) => fetchRssFeed(f.name, f.url))
   );
-  const items = results.flat().slice(0, 12);
+  const items = results.flat().filter((i) => i.title !== "Gaming News");
 
   async function importAndPublish(formData: FormData) {
     "use server";
@@ -143,7 +157,7 @@ export async function RssImporter() {
             📡 Свіжі інфоприводи з ігрових RSS-джерел ({items.length})
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            IGN • GameSpot • PC Gamer • Eurogamer — імпорт та ШІ-переклад на всі 7 мов у 1 клік
+            PC Gamer • Eurogamer • Rock Paper Shotgun • Kotaku — імпорт та ШІ-переклад на всі 7 мов у 1 клік
           </p>
         </div>
       </div>
