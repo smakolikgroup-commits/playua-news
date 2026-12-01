@@ -2,100 +2,96 @@
 
 export const dynamic = "force-dynamic";
 
-const SOURCES = [
-  { name: "IGN", feed: "https://feedburner.com" },
-  { name: "GameSpot", feed: "https://gamespot.com" },
-  { name: "Polygon", feed: "https://polygon.com" },
-  { name: "Steam News", feed: "https://steampowered.com" },
-];
-
-function clean(raw: string): string {
-  return raw
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#8217;/g, "'")
-    .replace(/&#8220;|&#8221;/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function extractTag(block: string, tag: string): string {
-  const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i");
-  const m = re.exec(block);
-  return m && m.at(1) ? clean(m.at(1)!) : "";
-}
-
-function extractImage(block: string): string {
-  const patterns = [
-    /<media:content[^>]+url=["']([^"']+)["']/i,
-    /<media:thumbnail[^>]+url=["']([^"']+)["']/i,
-    /<enclosure[^>]+url=["']([^"']+)["']/i,
-    /<img[^>]+src=["']([^"']+)["']/i,
-  ];
-  for (const re of patterns) {
-    const m = re.exec(block);
-    if (m && m.at(1)) {
-      return m.at(1)!.replace(/&amp;/g, "&");
-    }
-  }
-  return "https://unsplash.com";
+interface FeedItem {
+  title: string;
+  link: string;
+  description: string;
+  image: string;
+  source: string;
 }
 
 export async function GET() {
-  const allItems: Array<{
-    title: string;
-    link: string;
-    description: string;
-    image: string;
-    source: string;
-  }> = [];
+  const items: FeedItem[] = [];
+
+  // 1. Відкриті ігрові новини через JSON API (Reddit r/Games та r/pcgaming)
+  const jsonFeeds = [
+    { name: "r/Games News", url: "https://reddit.com" },
+    { name: "PC Gaming", url: "https://reddit.com" },
+  ];
 
   await Promise.all(
-    SOURCES.map(async (src) => {
+    jsonFeeds.map(async (src) => {
       try {
-        const res = await fetch(src.feed, {
+        const res = await fetch(src.url, {
           cache: "no-store",
           headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36",
-            Accept: "application/rss+xml, application/xml, text/xml, */*",
+            "User-Agent": "web:playua-news-portal:v1.0.0 (by /u/playua_editor)",
+            Accept: "application/json",
           },
         });
         if (!res.ok) return;
-        const xml = await res.text();
-        const itemBlocks = [...xml.matchAll(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)>/gi)].slice(0, 3);
+        const json = await res.json();
+        const children = json?.data?.children || [];
 
-        for (const match of itemBlocks) {
-          const block = match.at(0) || "";
-          const title = extractTag(block, "title");
-          const linkTag = extractTag(block, "link");
-          const linkHrefMatch = /<link[^>]+href=["']([^"']+)["']/i.exec(block);
-          const link = linkTag || (linkHrefMatch && linkHrefMatch.at(1) ? linkHrefMatch.at(1)! : "");
-          const description = (
-            extractTag(block, "description") ||
-            extractTag(block, "summary") ||
-            extractTag(block, "content") ||
-            extractTag(block, "content:encoded")
-          ).slice(0, 420);
+        for (const child of children) {
+          const d = child?.data;
+          if (!d || d.stickied || !d.title) continue;
 
-          if (title) {
-            allItems.push({
-              title,
-              link,
-              description,
-              image: extractImage(block),
-              source: src.name,
-            });
-          }
+          const previewImg = d.preview?.images?.at(0)?.source?.url?.replace(/&amp;/g, "&");
+          const thumb =
+            d.thumbnail && d.thumbnail.startsWith("http") ? d.thumbnail : "";
+
+          items.push({
+            title: String(d.title).trim(),
+            link: String(d.url || `https://reddit.com${d.permalink}`),
+            description: String(
+              d.selftext || `Обговорення та деталі новини з ${d.domain || src.name}.`
+            )
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 380),
+            image:
+              previewImg ||
+              thumb ||
+              "https://unsplash.com",
+            source: d.domain && !d.domain.startsWith("self.") ? d.domain : src.name,
+          });
         }
       } catch {
-        // ignore failed feed
+        // skip
       }
     })
   );
 
-  return NextResponse.json({ items: allItems });
+  // 2. Резервний відкритий XML-фід Steam News
+  if (items.length === 0) {
+    try {
+      const res = await fetch("https://steampowered.com", {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const xml = await res.text();
+        const blocks = [...xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)].slice(0, 8);
+        for (const m of blocks) {
+          const b = m.at(0) || "";
+          const t = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(b)?.at(1)?.replace(/<!\[CDATA\[|\]\]>|<[^>]+>/g, "").trim();
+          const l = /<link[^>]*>([\s\S]*?)<\/link>/i.exec(b)?.at(1)?.trim() || "";
+          const desc = /<description[^>]*>([\s\S]*?)<\/description>/i.exec(b)?.at(1)?.replace(/<!\[CDATA\[|\]\]>|<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 380) || "";
+          if (t) {
+            items.push({
+              title: t,
+              link: l,
+              description: desc,
+              image: "https://unsplash.com",
+              source: "Steam News",
+            });
+          }
+        }
+      }
+    } catch {
+      // skip
+    }
+  }
+
+  return NextResponse.json({ items: items.slice(0, 12) });
 }
