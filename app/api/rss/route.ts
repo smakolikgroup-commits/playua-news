@@ -31,7 +31,7 @@ export async function GET() {
       "llama-3.1-8b-instant";
 
     const completion = await groq.chat.completions.create({
-      model: activeModel,
+      model: "llama-3.1-8b-instant",
       temperature: 0.85,
       response_format: { type: "json_object" },
       messages: [
@@ -59,7 +59,7 @@ export async function GET() {
       source: String(it.source || "Gaming Desk").trim(),
     }));
 
-    return NextResponse.json({ items, model: activeModel });
+    return NextResponse.json({ items, model: "llama-3.1-8b-instant" });
   } catch (err) {
     return NextResponse.json({
       items: [],
