@@ -71,7 +71,7 @@ export async function GET() {
       title: String(it.title || "Новина ігрової індустрії").trim(),
       link: "",
       description: String(it.description || "").trim(),
-      image: GAME_COVERS.at(idx % GAME_COVERS.length) || GAME_COVERS.at(0)!,
+      image: "https://unsplash.com",
       source: String(it.source || "PLAYUA AI").trim(),
     }));
 

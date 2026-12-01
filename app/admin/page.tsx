@@ -72,8 +72,12 @@ export default async function AdminPage({
             </button>
           </form>
         </div>
-              <RssImporter />
-        <CommentsModeration />
+              
+        
+              <div className="w-full max-w-6xl mx-auto px-4 pb-12 space-y-8">
+          <RssImporter />
+          <CommentsModeration />
+        </div>
       </main>
     );
   }
@@ -141,8 +145,12 @@ export default async function AdminPage({
       <CreatePostForm categories={categories} createPost={createPost} />
       <CategoryManager />
       <PostsList />
-            <RssImporter />
-        <CommentsModeration />
+            
+        
+              <div className="w-full max-w-6xl mx-auto px-4 pb-12 space-y-8">
+          <RssImporter />
+          <CommentsModeration />
+        </div>
       </main>
   );
 }
