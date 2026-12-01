@@ -19,17 +19,52 @@ export function RssImporter() {
 
   const loadFeeds = async () => {
     setLoading(true);
-    try {
-      const res = await fetch("/api/rss", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setItems(Array.isArray(data.items) ? data.items : []);
-      }
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
+    const collected: RssArticle[] = [];
+
+    const endpoints = [
+      { name: "r/Games", url: "https://reddit.com" },
+      { name: "r/pcgaming", url: "https://reddit.com" },
+    ];
+
+    await Promise.all(
+      endpoints.map(async (ep) => {
+        try {
+          const res = await fetch(ep.url);
+          if (!res.ok) return;
+          const json = await res.json();
+          const list = json?.data?.children || [];
+
+          for (const entry of list) {
+            const d = entry?.data;
+            if (!d || d.stickied || !d.title) continue;
+
+            const preview = d.preview?.images?.at(0)?.source?.url?.replace(/&amp;/g, "&");
+            const thumb = d.thumbnail && String(d.thumbnail).startsWith("http") ? d.thumbnail : "";
+
+            collected.push({
+              title: String(d.title).trim(),
+              link: String(d.url || `https://reddit.com${d.permalink}`),
+              description: String(
+                d.selftext || `Актуальна ігрова новина та обговорення спільноти (${d.domain || ep.name}).`
+              )
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 380),
+              image:
+                preview ||
+                thumb ||
+                "https://unsplash.com",
+              source: d.domain && !String(d.domain).startsWith("self.") ? String(d.domain) : ep.name,
+            });
+          }
+        } catch {
+          // skip failed endpoint
+        }
+      })
+    );
+
+    setItems(collected.slice(0, 12));
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -56,10 +91,10 @@ export function RssImporter() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl font-black text-slate-950">
-            📡 Свіжі інфоприводи з ігрових RSS-джерел ({items.length})
+            📡 Свіжі інфоприводи з ігрових джерел ({items.length})
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            IGN • GameSpot • Polygon • Steam News — імпорт та ШІ-переклад на всі 7 мов у 1 клік
+            Топ новин ігрової індустрії (r/Games • PC Gaming) — імпорт та ШІ-переклад на всі 7 мов у 1 клік
           </p>
         </div>
 
@@ -75,11 +110,11 @@ export function RssImporter() {
 
       {loading ? (
         <p className="text-sm text-slate-500 animate-pulse">
-          Завантажуємо свіжі новини з ігрових видань...
+          Завантажуємо свіжі ігрові інфоприводи...
         </p>
       ) : items.length === 0 ? (
         <p className="text-sm text-slate-400 italic">
-          Не вдалося завантажити RSS-стрічки. Натисніть «Оновити стрічку».
+          Не вдалося завантажити стрічку. Натисніть «Оновити стрічку».
         </p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
