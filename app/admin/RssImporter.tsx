@@ -11,60 +11,62 @@ interface RssArticle {
   source: string;
 }
 
+const GAME_COVERS = [
+  "https://unsplash.com",
+  "https://unsplash.com",
+  "https://unsplash.com",
+  "https://unsplash.com",
+  "https://unsplash.com",
+  "https://unsplash.com",
+];
+
 export function RssImporter() {
   const [items, setItems] = useState<RssArticle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
   const [importingIdx, setImportingIdx] = useState<number | null>(null);
   const [importedTitles, setImportedTitles] = useState<Record<string, boolean>>({});
 
   const loadFeeds = async () => {
     setLoading(true);
-    const collected: RssArticle[] = [];
+    setErrorMsg("");
+    try {
+      const query = encodeURIComponent("game OR steam OR playstation OR nintendo OR xbox");
+      const url = `https://algolia.com{query}&tags=story&hitsPerPage=12`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const hits = Array.isArray(data?.hits) ? data.hits : [];
 
-    const endpoints = [
-      { name: "r/Games", url: "https://reddit.com" },
-      { name: "r/pcgaming", url: "https://reddit.com" },
-    ];
-
-    await Promise.all(
-      endpoints.map(async (ep) => {
-        try {
-          const res = await fetch(ep.url);
-          if (!res.ok) return;
-          const json = await res.json();
-          const list = json?.data?.children || [];
-
-          for (const entry of list) {
-            const d = entry?.data;
-            if (!d || d.stickied || !d.title) continue;
-
-            const preview = d.preview?.images?.at(0)?.source?.url?.replace(/&amp;/g, "&");
-            const thumb = d.thumbnail && String(d.thumbnail).startsWith("http") ? d.thumbnail : "";
-
-            collected.push({
-              title: String(d.title).trim(),
-              link: String(d.url || `https://reddit.com${d.permalink}`),
-              description: String(
-                d.selftext || `Актуальна ігрова новина та обговорення спільноти (${d.domain || ep.name}).`
-              )
-                .replace(/\s+/g, " ")
-                .trim()
-                .slice(0, 380),
-              image:
-                preview ||
-                thumb ||
-                "https://unsplash.com",
-              source: d.domain && !String(d.domain).startsWith("self.") ? String(d.domain) : ep.name,
-            });
+      const mapped: RssArticle[] = hits
+        .filter((h: Record<string, unknown>) => h && typeof h.title === "string" && h.url)
+        .slice(0, 10)
+        .map((h: Record<string, unknown>, idx: number) => {
+          const rawUrl = String(h.url || "");
+          let domain = "Gaming News";
+          try {
+            domain = new URL(rawUrl).hostname.replace(/^www\./, "");
+          } catch {
+            // ignore
           }
-        } catch {
-          // skip failed endpoint
-        }
-      })
-    );
 
-    setItems(collected.slice(0, 12));
-    setLoading(false);
+          return {
+            title: String(h.title).trim(),
+            link: rawUrl,
+            description: `Свіжа публікація з видання ${domain}. Натисніть «Імпортувати», щоб ШІ розгорнув новину українською та переклав на всі 7 мов.`,
+            image: GAME_COVERS.at(idx % GAME_COVERS.length) || GAME_COVERS.at(0)!,
+            source: domain,
+          };
+        });
+
+      setItems(mapped);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Помилка завантаження");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function RssImporter() {
       fd.append("title", item.title);
       fd.append("description", item.description);
       fd.append("image", item.image);
-      fd.append("source", item.source);
+      fd.append("source", `${item.source} (${item.link})`);
       await importRssArticleAction(fd);
       setImportedTitles((prev) => ({ ...prev, [item.title]: true }));
     } finally {
@@ -91,10 +93,10 @@ export function RssImporter() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl font-black text-slate-950">
-            📡 Свіжі інфоприводи з ігрових джерел ({items.length})
+            📡 Свіжі інфоприводи з ігрових та техно-видань ({items.length})
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Топ новин ігрової індустрії (r/Games • PC Gaming) — імпорт та ШІ-переклад на всі 7 мов у 1 клік
+            Потік новин ігрової індустрії (Steam • PlayStation • Xbox • Nintendo • PC) — імпорт та переклад на 7 мов у 1 клік
           </p>
         </div>
 
@@ -114,7 +116,7 @@ export function RssImporter() {
         </p>
       ) : items.length === 0 ? (
         <p className="text-sm text-slate-400 italic">
-          Не вдалося завантажити стрічку. Натисніть «Оновити стрічку».
+          Стрічка тимчасово порожня {errorMsg ? `(${errorMsg})` : ""}. Натисніть «Оновити стрічку».
         </p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
