@@ -41,26 +41,24 @@ export async function GET() {
         textModels.find((id) => id.includes("8b")) ||
         textModels.at(0);
 
-      if (preferred) {
-        selectedModel = preferred;
-      }
+      if (preferred) selectedModel = preferred;
     } catch {
       // fallback
     }
 
     const completion = await groq.chat.completions.create({
       model: selectedModel,
-      temperature: 0.85,
+      temperature: 0.8,
       response_format: { type: "json_object" },
       messages: [
         {
           role: "system",
           content:
-            'You are a senior gaming news editor. Return ONLY valid JSON with key "items" containing an array of 6 realistic, engaging gaming & geek news stories (covering PC, PlayStation, Steam, Xbox, Nintendo, Esports, or Game Dev). Each object must have: "title" (catchy English headline), "description" (detailed 2-3 sentence summary in English), and "source" (e.g. "IGN", "PC Gamer", "Eurogamer", "Steam News", "PlayStation Blog").',
+            'Ти головний редактор українського ігрового медіа PLAYUA. Поверни ТІЛЬКИ валідний JSON із ключем "items", що містить масив із 6 актуальних ігрових новин українською мовою (про ПК, PlayStation, Steam, Xbox, Nintendo, кіберспорт чи розробку ігор). Кожен об’єкт має містити: "title" (яскравий заголовок українською), "description" (повноцінний текст статті на 3 змістовні абзаци українською мовою, розділені \\n\\n, щоб читач міг повністю ознайомитися з новиною), та "source" (наприклад, "PLAYUA AI Desk", "Steam", "PlayStation", "PC Gaming").',
         },
         {
           role: "user",
-          content: `Generate 6 fresh gaming news pitches for ${new Date().toISOString().slice(0, 10)}.`,
+          content: `Згенеруй 6 свіжих ігрових новин українською мовою на дату ${new Date().toISOString().slice(0, 10)}.`,
         },
       ],
     });
@@ -70,11 +68,11 @@ export async function GET() {
     const list = Array.isArray(parsed.items) ? parsed.items : [];
 
     const items = list.map((it: Record<string, unknown>, idx: number) => ({
-      title: String(it.title || "Gaming Industry Update").trim(),
+      title: String(it.title || "Новина ігрової індустрії").trim(),
       link: "",
       description: String(it.description || "").trim(),
       image: GAME_COVERS.at(idx % GAME_COVERS.length) || GAME_COVERS.at(0)!,
-      source: String(it.source || "Gaming Desk").trim(),
+      source: String(it.source || "PLAYUA AI").trim(),
     }));
 
     return NextResponse.json({ items, model: selectedModel });
