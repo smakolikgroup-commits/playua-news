@@ -13,25 +13,43 @@ const GAME_COVERS = [
 ];
 
 export async function GET() {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json({ items: [], error: "GROQ_API_KEY не знайдено" });
   }
 
   try {
     const groq = new Groq({ apiKey });
-    const modelsRes = await groq.models.list();
-    const available = (modelsRes.data || [])
-      .map((m) => m.id)
-      .filter((id) => !id.includes("whisper") && !id.includes("guard"));
-    const activeModel =
-      available.find((id) => id.includes("70b")) ||
-      available.find((id) => id.includes("llama")) ||
-      available.at(0) ||
-      "llama-3.1-8b-instant";
+
+    let selectedModel = "openai/gpt-oss-120b";
+    try {
+      const modelsList = await groq.models.list();
+      const textModels = (modelsList.data || [])
+        .map((m) => m.id)
+        .filter(
+          (id) =>
+            !id.includes("whisper") &&
+            !id.includes("guard") &&
+            !id.includes("tts") &&
+            !id.includes("safeguard")
+        );
+
+      const preferred =
+        textModels.find((id) => id.includes("gpt-oss-120b")) ||
+        textModels.find((id) => id.includes("70b")) ||
+        textModels.find((id) => id.includes("qwen")) ||
+        textModels.find((id) => id.includes("8b")) ||
+        textModels.at(0);
+
+      if (preferred) {
+        selectedModel = preferred;
+      }
+    } catch {
+      // fallback
+    }
 
     const completion = await groq.chat.completions.create({
-      model: "llama-3.1-8b-instant",
+      model: selectedModel,
       temperature: 0.85,
       response_format: { type: "json_object" },
       messages: [
@@ -47,7 +65,7 @@ export async function GET() {
       ],
     });
 
-    const rawText = completion.choices?.at(0)?.message?.content || "{}";
+    const rawText = completion.choices.at(0)?.message?.content || "{}";
     const parsed = JSON.parse(rawText);
     const list = Array.isArray(parsed.items) ? parsed.items : [];
 
@@ -59,7 +77,7 @@ export async function GET() {
       source: String(it.source || "Gaming Desk").trim(),
     }));
 
-    return NextResponse.json({ items, model: "llama-3.1-8b-instant" });
+    return NextResponse.json({ items, model: selectedModel });
   } catch (err) {
     return NextResponse.json({
       items: [],
