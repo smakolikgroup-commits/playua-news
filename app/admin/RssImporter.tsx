@@ -121,10 +121,10 @@ export function RssImporter() {
                         </a>
                       )}
                     </div>
-                    <h3 className="text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug">
+                    <h3 className="text-sm font-extrabold text-slate-900 whitespace-pre-line leading-snug">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-slate-600 line-clamp-2">
+                    <p className="text-xs text-slate-600 whitespace-pre-line">
                       {item.description}
                     </p>
                   </div>
