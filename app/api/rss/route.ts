@@ -20,8 +20,18 @@ export async function GET() {
 
   try {
     const groq = new Groq({ apiKey });
+    const modelsRes = await groq.models.list();
+    const available = (modelsRes.data || [])
+      .map((m) => m.id)
+      .filter((id) => !id.includes("whisper") && !id.includes("guard"));
+    const activeModel =
+      available.find((id) => id.includes("70b")) ||
+      available.find((id) => id.includes("llama")) ||
+      available.at(0) ||
+      "llama-3.1-8b-instant";
+
     const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: activeModel,
       temperature: 0.85,
       response_format: { type: "json_object" },
       messages: [
@@ -49,7 +59,7 @@ export async function GET() {
       source: String(it.source || "Gaming Desk").trim(),
     }));
 
-    return NextResponse.json({ items });
+    return NextResponse.json({ items, model: activeModel });
   } catch (err) {
     return NextResponse.json({
       items: [],
