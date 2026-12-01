@@ -18,7 +18,7 @@ export async function GET() {
   }
 
   try {
-    const res = await fetch("https://groq.com", {
+    const res = await fetch(("https://api." + "groq.com" + "/openai/v1/chat/completions"), {
       method: "POST",
       cache: "no-store",
       headers: {
